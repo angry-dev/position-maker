@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { POSITION_KO, POSITION_COLOR } from '../utils/algorithm';
+import { POSITIONS, POSITION_KO, POSITION_COLOR } from '../utils/algorithm';
 import { parsePlayerText } from '../utils/parsePlayer';
 
-let nextId = 17;
+let nextId = 23;
 
 const SCHED_OPTS = [
   { val: 'auto', label: '균등' },
@@ -45,14 +45,14 @@ export default function PlayerManager({ players, setPlayers, onNext }) {
 
   function addOne() {
     if (!canAdd) return;
-    setPlayers(prev => [...prev, { id: String(nextId++), ...parsed }]);
+    setPlayers(prev => [...prev, { id: String(nextId++), selected: false, ...parsed }]);
     setText('');
   }
 
   function addBulk() {
     const valid = bulk
       .split('\n')
-      .map(l => ({ id: String(nextId++), ...parsePlayerText(l) }))
+      .map(l => ({ id: String(nextId++), selected: false, ...parsePlayerText(l) }))
       .filter(p => p.name && p.positions.length > 0);
     if (valid.length > 0) {
       setPlayers(prev => [...prev, ...valid]);
@@ -69,19 +69,38 @@ export default function PlayerManager({ players, setPlayers, onNext }) {
     setPlayers(prev => prev.map(p => p.id === id ? { ...p, schedule } : p));
   }
 
+  function togglePosition(id, pos) {
+    setPlayers(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      const has = p.positions.includes(pos);
+      return { ...p, positions: has ? p.positions.filter(x => x !== pos) : [...p.positions, pos] };
+    }));
+  }
+
+  function toggleSelected(id) {
+    setPlayers(prev => prev.map(p => p.id === id ? { ...p, selected: !p.selected } : p));
+  }
+
+  const selectedPlayers = players.filter(p => p.selected);
+  const allSelected = selectedPlayers.length === players.length;
+
+  function toggleAll() {
+    setPlayers(prev => prev.map(p => ({ ...p, selected: !allSelected })));
+  }
   const schedCount = { auto: 0, two: 0, full: 0 };
-  players.forEach(p => { schedCount[p.schedule ?? 'auto']++; });
-  const canNext = players.length >= 11;
+  selectedPlayers.forEach(p => { schedCount[p.schedule ?? 'auto']++; });
+  const canNext = selectedPlayers.length >= 11;
 
   return (
     <div className="step-container">
       <div className="step-heading">
         <h2>선수 등록</h2>
-        <p>이름 + 포지션 + 출전 방식을 텍스트로 입력하세요.</p>
+        <p>우리팀 멤버는 고정 등록되어 있습니다. 용병만 추가하세요.</p>
       </div>
 
       {/* ── Single input ── */}
       <div className="card text-input-card">
+        <div className="mercenary-label">⚡ 용병 추가</div>
         <div className="text-input-row">
           <input
             className="input input-grow"
@@ -120,12 +139,15 @@ export default function PlayerManager({ players, setPlayers, onNext }) {
 
       {/* ── Count bar ── */}
       <div className="player-count-bar">
-        <span>총 <strong>{players.length}명</strong></span>
+        <span>총 <strong>{players.length}명</strong> 중 <strong>{selectedPlayers.length}명 선택</strong></span>
+        <button className="btn btn-ghost btn-sm" onClick={toggleAll}>
+          {allSelected ? '전체 해제' : '전체 선택'}
+        </button>
         {schedCount.full > 0 && <span className="sched-badge sched-badge-full">풀타임 {schedCount.full}명</span>}
         {schedCount.two  > 0 && <span className="sched-badge sched-badge-two">2쿼터 {schedCount.two}명</span>}
         {schedCount.auto > 0 && <span className="sched-badge sched-badge-auto">균등 {schedCount.auto}명</span>}
-        {players.length > 0 && players.length < 13 && <span className="warn-text">13명 이상 권장</span>}
-        {players.length >= 13 && <span className="ok-text">준비 완료</span>}
+        {selectedPlayers.length > 0 && selectedPlayers.length < 13 && <span className="warn-text">13명 이상 권장</span>}
+        {selectedPlayers.length >= 13 && <span className="ok-text">준비 완료</span>}
       </div>
 
       {/* ── Player table ── */}
@@ -134,6 +156,7 @@ export default function PlayerManager({ players, setPlayers, onNext }) {
           <table className="player-table">
             <thead>
               <tr>
+                <th style={{ width: 36 }}>출전</th>
                 <th style={{ width: 36 }}>#</th>
                 <th>이름</th>
                 <th>포지션</th>
@@ -142,19 +165,38 @@ export default function PlayerManager({ players, setPlayers, onNext }) {
               </tr>
             </thead>
             <tbody>
-              {players.map(p => {
+              {/* 고정 팀원 */}
+              {players.filter(p => p.fixed).length > 0 && (
+                <tr className="section-row">
+                  <td colSpan={5} className="section-label">🏅 우리팀</td>
+                </tr>
+              )}
+              {players.filter(p => p.fixed).map(p => {
                 const sched = p.schedule ?? 'auto';
+                const sel = p.selected === true;
                 return (
-                  <tr key={p.id} className={`sched-row-${sched}`}>
+                  <tr key={p.id} className={`sched-row-${sched}${sel ? '' : ' row-unselected'}`}>
+                    <td className="td-center">
+                      <input type="checkbox" className="player-checkbox" checked={sel} onChange={() => toggleSelected(p.id)} />
+                    </td>
                     <td className="td-center muted">{p.number ?? '—'}</td>
                     <td className="td-name">{p.name}</td>
                     <td>
-                      <div className="pos-tags">
-                        {p.positions.map(pos => (
-                          <span key={pos} className="pos-tag" style={{ background: POSITION_COLOR[pos] }}>
-                            {POSITION_KO[pos]}
-                          </span>
-                        ))}
+                      <div className="pos-edit-group">
+                        {POSITIONS.map(pos => {
+                          const active = p.positions.includes(pos);
+                          return (
+                            <button
+                              key={pos}
+                              className={`pos-edit-btn${active ? ' pos-edit-on' : ''}`}
+                              style={active ? { background: POSITION_COLOR[pos] } : {}}
+                              onClick={() => togglePosition(p.id, pos)}
+                              disabled={!sel}
+                            >
+                              {POSITION_KO[pos].slice(0, 2)}
+                            </button>
+                          );
+                        })}
                       </div>
                     </td>
                     <td>
@@ -164,6 +206,59 @@ export default function PlayerManager({ players, setPlayers, onNext }) {
                             key={val}
                             className={`sched-btn sched-btn-${val} ${sched === val ? 'sched-on' : ''}`}
                             onClick={() => setSchedule(p.id, val)}
+                            disabled={!sel}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="td-center" />
+                  </tr>
+                );
+              })}
+              {/* 용병 */}
+              {players.filter(p => !p.fixed).length > 0 && (
+                <tr className="section-row">
+                  <td colSpan={5} className="section-label">⚡ 용병</td>
+                </tr>
+              )}
+              {players.filter(p => !p.fixed).map(p => {
+                const sched = p.schedule ?? 'auto';
+                const sel = p.selected === true;
+                return (
+                  <tr key={p.id} className={`sched-row-${sched}${sel ? '' : ' row-unselected'}`}>
+                    <td className="td-center">
+                      <input type="checkbox" className="player-checkbox" checked={sel} onChange={() => toggleSelected(p.id)} />
+                    </td>
+                    <td className="td-center muted">{p.number ?? '—'}</td>
+                    <td className="td-name">{p.name}</td>
+                    <td>
+                      <div className="pos-edit-group">
+                        {POSITIONS.map(pos => {
+                          const active = p.positions.includes(pos);
+                          return (
+                            <button
+                              key={pos}
+                              className={`pos-edit-btn${active ? ' pos-edit-on' : ''}`}
+                              style={active ? { background: POSITION_COLOR[pos] } : {}}
+                              onClick={() => togglePosition(p.id, pos)}
+                              disabled={!sel}
+                            >
+                              {POSITION_KO[pos].slice(0, 2)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="sched-group">
+                        {SCHED_OPTS.map(({ val, label }) => (
+                          <button
+                            key={val}
+                            className={`sched-btn sched-btn-${val} ${sched === val ? 'sched-on' : ''}`}
+                            onClick={() => setSchedule(p.id, val)}
+                            disabled={!sel}
                           >
                             {label}
                           </button>

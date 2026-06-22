@@ -805,56 +805,99 @@
   background: rgba(255,255,255,0.20);
 }
 
-/* ── Player Badge on Pitch ── */
-.pitch-player {
+/* ── Jersey (유니폼) ── */
+.jersey-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: rgba(0, 0, 0, 0.45);
-  border: 2px solid var(--pc, #fff);
-  border-radius: 22px;
-  padding: 5px 10px;
-  min-width: 52px;
-  max-width: 88px;
+  gap: 5px;
+  cursor: grab;
+  padding: 5px 4px;
+  border-radius: 10px;
+  transition: background 0.12s, transform 0.12s;
+  user-select: none;
+  -webkit-user-drag: element;
+}
+
+.jersey-wrap:hover {
+  transform: scale(1.08);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.jersey-wrap:active {
+  cursor: grabbing;
+}
+
+.jersey-empty-wrap {
+  opacity: 0.3;
   cursor: default;
-  transition: transform 0.1s;
 }
 
-.pitch-player:hover {
-  transform: scale(1.06);
+.jersey-wrap.drop-target {
+  background: rgba(59, 130, 246, 0.22);
+  outline: 2px dashed #3b82f6;
+  transform: scale(1.1);
 }
 
-.pitch-player.pp-oop {
-  border-style: dashed;
-  border-color: #f59e0b;
-  opacity: 0.85;
+.jersey {
+  position: relative;
+  width: 50px;
+  height: 54px;
+  background: var(--jc, #1e293b);
+  clip-path: polygon(
+    30% 0%, 70% 0%,
+    100% 20%, 76% 32%,
+    76% 100%, 24% 100%,
+    24% 32%, 0% 20%
+  );
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
 }
 
-.pitch-player.pp-empty {
-  border-color: rgba(255,255,255,0.15);
-  opacity: 0.4;
+/* 칼라 (collar) */
+.jersey-collar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26%;
+  height: 17%;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 0 0 50% 50%;
 }
 
-.pp-num {
-  font-size: 9px;
-  color: rgba(255,255,255,0.55);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+/* 세로 스트라이프 */
+.jersey-stripe {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22%;
+  height: 83%;
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.pp-name {
-  font-size: 12px;
+.jersey-oop {
+  position: absolute;
+  bottom: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 900;
+  color: #fbbf24;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+  pointer-events: none;
+}
+
+.jersey-name {
+  font-size: 11px;
   font-weight: 700;
-  color: #fff;
+  color: #e2e8f0;
+  text-align: center;
+  max-width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.3;
-}
-
-.pp-oop-mark {
-  font-size: 9px;
-  color: #f59e0b;
-  font-weight: 700;
-  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.8);
 }
 
 /* ── Bench Section ── */
@@ -890,6 +933,19 @@
   padding: 4px 9px;
   font-size: 12px;
   color: #64748b;
+  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+}
+
+.bench-chip:hover {
+  background: #111e2e;
+  border-color: #2a3a50;
+  transform: scale(1.04);
+}
+
+.bench-chip.drop-target {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: #3b82f6;
+  outline: 1px dashed #3b82f6;
 }
 
 .bench-chip.bench-limited {
@@ -994,28 +1050,159 @@
   align-items: center;
 }
 
-/* ── Print ── */
+/* ── Print / PDF 내보내기 ── */
 @media print {
+  /* 배경색·그라디언트 강제 출력 */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 불필요한 UI 숨김 */
   .app-header,
   .step-bar,
-  .step-actions {
-    display: none;
+  .step-actions,
+  .stats-section {
+    display: none !important;
   }
 
   body {
-    background: #fff;
-    color: #000;
+    background: #0a1628;
+    color: #e2e8f0;
+    margin: 0;
+    padding: 0;
   }
 
+  .app {
+    max-width: 100%;
+    padding: 8px;
+  }
+
+  .step-container,
+  .step-container.wide {
+    max-width: 100%;
+  }
+
+  .step-heading {
+    margin-bottom: 12px;
+  }
+
+  /* 결과 카드 2열 배치 */
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 0;
+  }
+
+  .result-card {
+    break-inside: avoid;
+  }
+
+  /* 카드·피치 배경 유지 */
   .card {
-    background: #fff;
-    border: 1px solid #ccc;
+    background: #131c2e !important;
+    border: 1px solid #1e2d40 !important;
   }
 
-  .player-chip,
-  .bench-chip {
-    background: #f5f5f5;
-    border-color: #ccc;
-    color: #000;
+  .pitch {
+    background:
+      linear-gradient(to bottom,
+        #14532d 0%, #166534 15%, #15803d 30%,
+        #166534 45%, #14532d 50%, #166534 55%,
+        #15803d 70%, #166534 85%, #14532d 100%
+      ) !important;
   }
+
+  /* 유니폼 색상 유지 */
+  .jersey {
+    filter: none;
+  }
+
+  .jersey-name {
+    color: #e2e8f0 !important;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+  }
+
+  /* 벤치 */
+  .bench-chip {
+    background: #0c1520 !important;
+    border: 1px solid #2a3a50 !important;
+    color: #94a3b8 !important;
+  }
+
+  .bench-label {
+    color: #64748b !important;
+  }
+}
+
+/* ── Section rows (team / mercenary) ── */
+.section-row td.section-label {
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #64748b;
+  background: #0f1f2e;
+  border-top: 1px solid #1e2d40;
+}
+
+.mercenary-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f59e0b;
+  margin-bottom: 8px;
+  letter-spacing: 0.4px;
+}
+
+/* ── Player selection ── */
+.player-checkbox {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #3b82f6;
+}
+
+.row-unselected {
+  opacity: 0.4;
+}
+
+.row-unselected .td-name {
+  text-decoration: line-through;
+  color: #64748b;
+}
+
+/* ── Inline position editor ── */
+.pos-edit-group {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pos-edit-btn {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #334155;
+  background: #1e2d40;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pos-edit-btn:hover:not(:disabled) {
+  border-color: #64748b;
+  color: #e2e8f0;
+}
+
+.pos-edit-btn.pos-edit-on {
+  color: #fff;
+  border-color: transparent;
+}
+
+.pos-edit-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
 }

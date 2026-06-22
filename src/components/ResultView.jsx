@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { generateSquads, POSITIONS, POSITION_KO, POSITION_COLOR, getFormationLabel } from '../utils/algorithm';
+import { useState, useEffect, useRef } from 'react';
+import { generateSquads, POSITION_KO, POSITION_COLOR, getFormationLabel, FORMATION_ROWS } from '../utils/algorithm';
 
 const QUARTER_LABELS = ['1쿼터', '2쿼터', '3쿼터', '4쿼터'];
 
@@ -9,56 +9,150 @@ const SCHED_BADGE = {
   auto: null,
 };
 
-function PlayerBadge({ slot }) {
-  if (!slot.player) return <div className="pitch-player pp-empty">—</div>;
-  const color = POSITION_COLOR[slot.pos];
+function Jersey({ slot, isDragOver, onDragStart, onDragOver, onDrop, onDragEnd }) {
+  const { pos, player, outOfPosition } = slot;
+  const color = player ? POSITION_COLOR[pos] : 'transparent';
+
   return (
     <div
-      className={`pitch-player${slot.outOfPosition ? ' pp-oop' : ''}`}
-      style={{ '--pc': color }}
-      title={slot.outOfPosition ? `${POSITION_KO[slot.pos]} 포지션 외 출전` : undefined}
+      className={`jersey-wrap${isDragOver ? ' drop-target' : ''}${!player ? ' jersey-empty-wrap' : ''}`}
+      draggable={!!player}
+      onDragStart={player ? onDragStart : undefined}
+      onDragOver={e => { e.preventDefault(); onDragOver(); }}
+      onDragEnter={e => e.preventDefault()}
+      onDrop={e => { e.preventDefault(); onDrop(); }}
+      onDragEnd={onDragEnd}
     >
-      {slot.player.number != null && <span className="pp-num">{slot.player.number}</span>}
-      <span className="pp-name">{slot.player.name}</span>
-      {slot.outOfPosition && <span className="pp-oop-mark">*</span>}
+      <div className="jersey" style={{ '--jc': color }}>
+        <div className="jersey-collar" />
+        <div className="jersey-stripe" />
+      </div>
+      <span className="jersey-name">
+        {player ? player.name : '—'}
+      </span>
     </div>
   );
 }
 
-function PitchView({ slots }) {
-  const byPos = {};
-  for (const pos of POSITIONS) byPos[pos] = slots.filter(s => s.pos === pos);
-
+function BenchChip({ player, isDragOver, onDragStart, onDragOver, onDrop, onDragEnd }) {
+  const sched = player.schedule ?? 'auto';
   return (
-    <div className="pitch">
-      <div className="pitch-inner">
-        <div className="pitch-row">{byPos.FWD.map((s, i) => <PlayerBadge key={i} slot={s} />)}</div>
-        <div className="pitch-line" />
-        <div className="pitch-row">{byPos.MID.map((s, i) => <PlayerBadge key={i} slot={s} />)}</div>
-        <div className="pitch-line" />
-        <div className="pitch-row">{byPos.DEF.map((s, i) => <PlayerBadge key={i} slot={s} />)}</div>
-        <div className="pitch-line pitch-line-penalty" />
-        <div className="pitch-row">{byPos.GK.map((s, i) => <PlayerBadge key={i} slot={s} />)}</div>
-      </div>
+    <div
+      className={`bench-chip bench-sched-${sched}${isDragOver ? ' drop-target' : ''}`}
+      draggable
+      onDragStart={onDragStart}
+      onDragOver={e => { e.preventDefault(); onDragOver(); }}
+      onDragEnter={e => e.preventDefault()}
+      onDrop={e => { e.preventDefault(); onDrop(); }}
+      onDragEnd={onDragEnd}
+      style={{ cursor: 'grab' }}
+    >
+      {player.number != null && <span className="chip-num">{player.number}</span>}
+      <span>{player.name}</span>
+      {sched === 'two'  && <span className="bench-2q">2Q</span>}
+      {sched === 'full' && <span className="bench-full">풀</span>}
     </div>
   );
 }
 
 export default function ResultView({ players, quarters, onBack }) {
   const [seed, setSeed] = useState(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { results, playCount, targets } = useMemo(
-    () => generateSquads(players, quarters),
-    [players, quarters, seed]
-  );
+  const [results, setResults] = useState(null);
+  const [targets, setTargets] = useState({});
+  const dragSrc = useRef(null);
+  const [overKey, setOverKey] = useState(null);
+
+  useEffect(() => {
+    const gen = generateSquads(players, quarters);
+    setResults(gen.results.map(r => ({
+      ...r,
+      slots: r.slots.map(s => ({ ...s })),
+      bench: [...r.bench],
+    })));
+    setTargets(gen.targets);
+  }, [players, quarters, seed]);
+
+  if (!results) return null;
+
+  const playCount = {};
+  players.forEach(p => { playCount[p.id] = 0; });
+  results.forEach(r => {
+    r.slots.forEach(s => {
+      if (s.player) playCount[s.player.id] = (playCount[s.player.id] || 0) + 1;
+    });
+  });
+
+  function keyStr(key) { return JSON.stringify(key); }
+
+  // 포메이션 레이아웃에 따라 슬롯을 행 배열로 분리
+  function buildRows(slots, label) {
+    const config = FORMATION_ROWS[label];
+    const indexed = slots.map((s, si) => ({ ...s, si }));
+    if (!config) {
+      return ['FWD', 'MID', 'DEF', 'GK']
+        .map(pos => indexed.filter(s => s.pos === pos))
+        .filter(row => row.length > 0);
+    }
+    const rem = {};
+    indexed.forEach(s => { (rem[s.pos] ??= []).push(s); });
+    return config
+      .map(({ pos, n }) => (rem[pos] ?? []).splice(0, n))
+      .filter(row => row.length > 0);
+  }
+
+  function swap(srcKey, dstKey) {
+    if (keyStr(srcKey) === keyStr(dstKey)) return;
+    if (srcKey.qi !== dstKey.qi) return;
+
+    setResults(prev => {
+      const next = prev.map(r => ({
+        ...r,
+        slots: r.slots.map(s => ({ ...s })),
+        bench: [...r.bench],
+      }));
+      const q = next[srcKey.qi];
+
+      function get(key) {
+        return key.type === 'slot' ? q.slots[key.si].player : q.bench[key.bi];
+      }
+      function set(key, player) {
+        if (key.type === 'slot') {
+          q.slots[key.si].player = player;
+          q.slots[key.si].outOfPosition = player
+            ? !player.positions.includes(q.slots[key.si].pos)
+            : false;
+        } else {
+          q.bench[key.bi] = player;
+        }
+      }
+
+      const srcPlayer = get(srcKey);
+      const dstPlayer = get(dstKey);
+      set(srcKey, dstPlayer ?? null);
+      set(dstKey, srcPlayer ?? null);
+      q.bench = q.bench.filter(Boolean);
+      return next;
+    });
+  }
+
+  function handleDrop(target) {
+    if (dragSrc.current) swap(dragSrc.current, target);
+    dragSrc.current = null;
+    setOverKey(null);
+  }
+
+  function handleDragEnd() {
+    dragSrc.current = null;
+    setOverKey(null);
+  }
 
   return (
     <div className="step-container wide">
       <div className="step-heading">
         <h2>스쿼드 배정 결과</h2>
         <p>
-          풀타임·2쿼터는 고정 배정, 균등 선수는 남은 슬롯을 나눠 가집니다.
-          <span className="oop-legend"> * 포지션 외 출전</span>
+          유니폼을 드래그해서 선수를 교체할 수 있습니다.
+          <span className="oop-legend"> ! 포지션 외 출전</span>
         </p>
       </div>
 
@@ -70,21 +164,57 @@ export default function ResultView({ players, quarters, onBack }) {
               <span className="f-label">{getFormationLabel(quarters[quarterIndex])}</span>
             </div>
 
-            <PitchView slots={slots} />
+            <div className="pitch">
+              <div className="pitch-inner">
+                {buildRows(slots, getFormationLabel(quarters[quarterIndex])).map((rowSlots, rowIdx, all) => {
+                  const isLast = rowIdx === all.length - 1;
+                  const nextRow = all[rowIdx + 1];
+                  const lineClass = nextRow?.[0]?.pos === 'GK'
+                    ? 'pitch-line pitch-line-penalty'
+                    : 'pitch-line';
+                  return (
+                    <div key={rowIdx}>
+                      <div className="pitch-row">
+                        {rowSlots.map(({ si, ...slot }) => {
+                          const key = { type: 'slot', qi: quarterIndex, si };
+                          const ks = keyStr(key);
+                          return (
+                            <Jersey
+                              key={si}
+                              slot={slot}
+                              isDragOver={overKey === ks}
+                              onDragStart={() => { dragSrc.current = key; }}
+                              onDragOver={() => setOverKey(ks)}
+                              onDrop={() => handleDrop(key)}
+                              onDragEnd={handleDragEnd}
+                            />
+                          );
+                        })}
+                      </div>
+                      {!isLast && <div className={lineClass} />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
             {bench.length > 0 && (
               <div className="bench-section">
                 <div className="bench-label">벤치 ({bench.length}명)</div>
                 <div className="bench-players">
-                  {bench.map(p => {
-                    const sched = p.schedule ?? 'auto';
+                  {bench.map((p, bi) => {
+                    const key = { type: 'bench', qi: quarterIndex, bi };
+                    const ks = keyStr(key);
                     return (
-                      <div key={p.id} className={`bench-chip bench-sched-${sched}`}>
-                        {p.number != null && <span className="chip-num">{p.number}</span>}
-                        <span>{p.name}</span>
-                        {sched === 'two'  && <span className="bench-2q">2Q</span>}
-                        {sched === 'full' && <span className="bench-full">풀</span>}
-                      </div>
+                      <BenchChip
+                        key={p.id}
+                        player={p}
+                        isDragOver={overKey === ks}
+                        onDragStart={() => { dragSrc.current = key; }}
+                        onDragOver={() => setOverKey(ks)}
+                        onDrop={() => handleDrop(key)}
+                        onDragEnd={handleDragEnd}
+                      />
                     );
                   })}
                 </div>

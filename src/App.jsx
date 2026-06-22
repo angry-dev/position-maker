@@ -7,22 +7,28 @@ import './App.css';
 const DEFAULT_FORMATION = { GK: 1, DEF: 4, MID: 3, FWD: 3 };
 
 const INITIAL_PLAYERS = [
-  { id: 'p1',  name: '종선', number: null, positions: ['GK'],         schedule: 'auto' },
-  { id: 'p2',  name: '학림', number: null, positions: ['GK'],         schedule: 'auto' },
-  { id: 'p3',  name: '건우', number: null, positions: ['FWD'],        schedule: 'auto' },
-  { id: 'p4',  name: '혜성', number: null, positions: ['DEF'],        schedule: 'auto' },
-  { id: 'p5',  name: '석호', number: null, positions: ['MID'],        schedule: 'auto' },
-  { id: 'p6',  name: '세현', number: null, positions: ['DEF', 'MID'], schedule: 'auto' },
-  { id: 'p7',  name: '호원', number: null, positions: ['DEF', 'FWD'], schedule: 'auto' },
-  { id: 'p8',  name: '희석', number: null, positions: ['DEF'],        schedule: 'auto' },
-  { id: 'p9',  name: '상현', number: null, positions: ['DEF'],        schedule: 'auto' },
-  { id: 'p10', name: '의준', number: null, positions: ['DEF'],        schedule: 'auto' },
-  { id: 'p11', name: '영찬', number: null, positions: ['FWD', 'DEF'], schedule: 'auto' },
-  { id: 'p12', name: '승탁', number: null, positions: ['DEF'],        schedule: 'auto' },
-  { id: 'p13', name: '정재', number: null, positions: ['FWD', 'MID'], schedule: 'auto' },
-  { id: 'p14', name: '봉석', number: null, positions: ['DEF', 'MID'], schedule: 'auto' },
-  { id: 'p15', name: '성준', number: null, positions: ['DEF', 'FWD'], schedule: 'auto' },
-  { id: 'p16', name: '창근', number: null, positions: ['MID'],        schedule: 'auto' },
+  { id: 'p1',  name: '건우', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p2',  name: '범진', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p3',  name: '봉석', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p4',  name: '상현', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p5',  name: '석호', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p6',  name: '성준', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p7',  name: '세현', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p8',  name: '영찬', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p9',  name: '오민', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p10', name: '용준', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p11', name: '은철', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p12', name: '의준', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p13', name: '익상', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p14', name: '정재', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p15', name: '정홍', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p16', name: '찬우', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p17', name: '창근', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p18', name: '철민', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p19', name: '혜성', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p20', name: '호원', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p21', name: '희석', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
+  { id: 'p22', name: '희승', number: null, positions: [], schedule: 'auto', fixed: true, selected: false },
 ];
 
 export default function App() {
@@ -75,7 +81,7 @@ export default function App() {
         )}
         {step === 3 && (
           <ResultView
-            players={players}
+            players={players.filter(p => p.selected)}
             quarters={quarters}
             onBack={() => setStep(2)}
           />
